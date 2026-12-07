@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowDown, ArrowRight, Check, ChevronDown, Flower2, Heart, Menu, Plus, Search, Sparkles, X } from "lucide-react";
 
 type Design = { id:string; title:string; family:string; occasion:string; description:string; image:string; tone:string; };
+type InvitationProject = { id:string; name:string; occasion:string; createdAt:string; designId:string; };
 
 const designs: Design[] = [
   {id:"noor",title:"Noor-e-Nikah",family:"Heritage",occasion:"Nikah",description:"A graceful tribute to tradition, ornament and light.",image:"https://images.unsplash.com/photo-1606800052052-a08af7148866?auto=format&fit=crop&w=1100&q=85",tone:"Ivory · antique gold"},
@@ -21,12 +22,35 @@ export default function Home() {
   const [showCreate,setShowCreate] = useState(false);
   const [occasion,setOccasion] = useState("Engagement");
   const [projectName,setProjectName] = useState("");
-  const [created,setCreated] = useState<string[]>([]);
+  const [created,setCreated] = useState<InvitationProject[]>([]);
   const [mobileMenu,setMobileMenu] = useState(false);
   const [saved,setSaved] = useState<string[]>([]);
+  useEffect(()=>{
+    try {
+      const stored = window.localStorage.getItem("eizora-invitation-projects");
+      if(stored) setCreated(JSON.parse(stored) as InvitationProject[]);
+      const savedDesigns = window.localStorage.getItem("eizora-invitation-saved");
+      if(savedDesigns) setSaved(JSON.parse(savedDesigns) as string[]);
+    } catch { /* Ignore malformed local browser data. */ }
+  },[]);
   const visible = useMemo(()=>designs.filter(d=>(filter==="All designs"||d.family===filter)&&[d.title,d.family,d.occasion,d.description].join(" ").toLowerCase().includes(query.toLowerCase())),[filter,query]);
-  function createDraft(){if(!projectName.trim())return;setCreated(v=>[projectName.trim(),...v]);setShowCreate(false);setProjectName("");}
-  function toggleSaved(id:string){setSaved(v=>v.includes(id)?v.filter(x=>x!==id):[...v,id]);}
+  function createDraft(){
+    if(!projectName.trim())return;
+    const project: InvitationProject = {id:window.crypto.randomUUID(),name:projectName.trim(),occasion,createdAt:new Date().toISOString(),designId:designs.find(d=>d.occasion===occasion)?.id??"blank"};
+    const next=[project,...created];
+    window.localStorage.setItem("eizora-invitation-projects",JSON.stringify(next));
+    setCreated(next);
+    setShowCreate(false);
+    setProjectName("");
+    window.location.assign(`/editor/${project.id}`);
+  }
+  function toggleSaved(id:string){
+    setSaved(v=>{
+      const next=v.includes(id)?v.filter(x=>x!==id):[...v,id];
+      window.localStorage.setItem("eizora-invitation-saved",JSON.stringify(next));
+      return next;
+    });
+  }
 
   return <main className="min-h-screen overflow-hidden">
     <header className="relative z-20 border-b border-[#ded3c4] bg-[#f5f0e7]/95 backdrop-blur-sm">
@@ -61,7 +85,9 @@ export default function Home() {
       <div className="absolute bottom-5 left-1/2 hidden -translate-x-1/2 text-[9px] uppercase tracking-[.25em] text-[#a29484] lg:block">Scroll to discover</div>
     </section>
 
-    <section id="collection" className="mx-auto max-w-[1440px] px-5 py-20 md:px-10 md:py-28">
+
+    {created.length>0&&<section id="my-invitations" className="border-y border-[#ded3c4] bg-[#eee6d9] px-5 py-16 md:px-10"><div className="mx-auto max-w-[1280px]"><div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"><div><div className="eyebrow mb-3">Your private workspace</div><h2 className="serif text-4xl tracking-[-.04em] md:text-5xl">My invitations.</h2><p className="mt-3 text-[12px] text-[#82766b]">Your drafts are saved in this browser, ready whenever inspiration returns.</p></div><button onClick={()=>{setProjectName("");setOccasion("Engagement");setShowCreate(true)}} className="inline-flex items-center gap-2 self-start rounded-full bg-[#702f3b] px-5 py-3 text-[10px] font-semibold text-white sm:self-auto"><Plus size={14}/> New invitation</button></div><div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{created.map(project=><article key={project.id} className="border border-[#d8ccbd] bg-[#f8f4ec] p-5"><div className="flex items-start justify-between gap-3"><div><div className="serif text-2xl">{project.name}</div><p className="mt-2 text-[10px] uppercase tracking-[.14em] text-[#9a8c7e]">{project.occasion}</p></div><span className="rounded-full border border-[#d8ccbd] px-2.5 py-1 text-[9px] text-[#82766b]">Draft</span></div><div className="mt-6 flex items-center justify-between border-t border-[#e2d8ca] pt-4"><span className="text-[9px] text-[#9a8c7e]">{new Date(project.createdAt).toLocaleDateString()}</span><a href={`/editor/${project.id}`} className="inline-flex items-center gap-2 text-[10px] font-semibold text-[#702f3b]">Open editor <ArrowRight size={13}/></a></div></article>)}</div></div></section>}
+\n    <section id="collection" className="mx-auto max-w-[1440px] px-5 py-20 md:px-10 md:py-28">
       <div className="flex flex-col justify-between gap-8 md:flex-row md:items-end"><div><div className="eyebrow mb-4">The design collection</div><h2 className="serif text-5xl leading-tight tracking-[-.04em] md:text-6xl">Find your feeling.</h2><p className="mt-4 max-w-[460px] text-[13px] leading-6 text-[#82766b]">Different stories call for different expressions. Find a starting point that feels like yours.</p></div><div className="flex items-center gap-2 text-[10px] uppercase tracking-[.17em] text-[#9a8c7e]"><span className="ornament">✳</span> A growing collection</div></div>
       <div className="mt-12 flex flex-col justify-between gap-5 border-b border-[#ded3c4] pb-5 sm:flex-row sm:items-center"><div className="flex flex-wrap gap-2">{filters.map(f=><button key={f} onClick={()=>setFilter(f)} className={`focus-ring rounded-full border px-4 py-2.5 text-[10px] tracking-wide transition ${filter===f?"border-[#702f3b] bg-[#702f3b] text-[#fffaf2]":"border-[#d8ccbd] text-[#75695f] hover:border-[#a7836c] hover:text-[#702f3b]"}`}>{f}</button>)}</div><label className="flex w-full items-center gap-2 border-b border-[#cbbdac] pb-2 text-[#8a7c70] sm:w-52"><Search size={15}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Find a design..." className="w-full bg-transparent text-[11px] text-[#302722] outline-none placeholder:text-[#a99c8e]"/></label></div>
       <div className="mt-8 grid gap-x-6 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">{visible.map((d,i)=><article key={d.id} className="template-card group"><div className="relative overflow-hidden bg-[#e5dbce]"><div className="aspect-[4/4.7] overflow-hidden"><img src={d.image} alt={d.title+" invitation inspiration"} className="template-image h-full w-full object-cover"/></div><div className="absolute left-4 top-4 bg-[#f5f0e7]/90 px-3 py-2 text-[9px] uppercase tracking-[.17em] text-[#702f3b] backdrop-blur-sm">{d.family}</div><button aria-label={saved.includes(d.id)?"Remove saved design":"Save design"} onClick={()=>toggleSaved(d.id)} className="focus-ring absolute right-4 top-4 rounded-full bg-[#f5f0e7]/90 p-2.5 text-[#702f3b] backdrop-blur-sm transition hover:bg-white">{saved.includes(d.id)?<Heart size={15} fill="currentColor"/>:<Heart size={15}/>}</button><button onClick={()=>{setOccasion(d.occasion);setProjectName(d.title);setShowCreate(true)}} className="absolute bottom-4 left-4 right-4 flex translate-y-3 items-center justify-between bg-[#f5f0e7] px-5 py-4 text-left text-[11px] font-semibold text-[#702f3b] opacity-0 shadow-lg transition duration-300 group-hover:translate-y-0 group-hover:opacity-100 focus:translate-y-0 focus:opacity-100">Make it yours <ArrowRight size={15}/></button></div><div className="flex items-start justify-between gap-3 pt-5"><div><div className="serif text-[25px] tracking-[-.02em]">{d.title}</div><p className="mt-2 max-w-[280px] text-[11px] leading-5 text-[#82766b]">{d.description}</p></div><span className="mt-2 whitespace-nowrap text-[9px] uppercase tracking-[.12em] text-[#a18c75]">{d.occasion}</span></div><div className="mt-4 text-[9px] uppercase tracking-[.15em] text-[#9a8c7e]">{d.tone}</div></article>)}</div>
@@ -75,6 +101,6 @@ export default function Home() {
 
     <footer className="border-t border-[#ded3c4] bg-[#eee6d9] px-5 py-8 md:px-10"><div className="mx-auto flex max-w-[1440px] flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left"><div className="serif text-lg">eizora <span className="text-[#a18c75]">/</span> <span className="text-sm italic text-[#82766b]">Invitation Studio</span></div><p className="text-[9px] uppercase tracking-[.16em] text-[#9a8c7e]">A little more meaning in every moment.</p><p className="text-[9px] text-[#9a8c7e]">© 2026 Eizora Labs</p></div></footer>
 
-    {showCreate&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-[#201916]/55 p-4 backdrop-blur-sm" onMouseDown={e=>{if(e.target===e.currentTarget)setShowCreate(false)}}><div role="dialog" aria-modal="true" aria-labelledby="create-title" className="paper-grain relative w-full max-w-[480px] border border-[#d5c5b2] bg-[#f5f0e7] p-7 shadow-2xl md:p-10"><button aria-label="Close" onClick={()=>setShowCreate(false)} className="absolute right-5 top-5 rounded-full p-2 text-[#82766b] hover:bg-[#e9dfd2]"><X size={18}/></button><span className="eyebrow">A new beginning</span><h2 id="create-title" className="serif mt-4 text-4xl tracking-[-.04em]">What are we celebrating?</h2><p className="mt-3 text-[12px] leading-6 text-[#82766b]">Give your invitation a name. You can shape every detail as you go.</p><label className="mt-8 block text-[10px] font-semibold uppercase tracking-[.15em] text-[#786d63]">Project name<input autoFocus value={projectName} onChange={e=>setProjectName(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")createDraft()}} placeholder="e.g. Ayesha & Omar — Nikah" className="mt-3 w-full border-b border-[#cbbdac] bg-transparent py-3 text-[14px] text-[#302722] outline-none placeholder:text-[#b3a696] focus:border-[#702f3b]"/></label><label className="mt-7 block text-[10px] font-semibold uppercase tracking-[.15em] text-[#786d63]">Occasion<select value={occasion} onChange={e=>setOccasion(e.target.value)} className="mt-3 w-full appearance-none border-b border-[#cbbdac] bg-transparent py-3 text-[13px] text-[#302722] outline-none"><option>Engagement</option><option>Nikah</option><option>Wedding</option><option>Baraat</option><option>Walima / Reception</option><option>Mehndi</option><option>Birthday</option><option>Anniversary</option><option>Other celebration</option></select></label><button disabled={!projectName.trim()} onClick={createDraft} className="mt-9 flex w-full items-center justify-center rounded-full bg-[#702f3b] px-6 py-4 text-[11px] font-semibold tracking-wide text-white transition hover:bg-[#54232d] disabled:cursor-not-allowed disabled:opacity-40">Create project <ArrowRight className="ml-2" size={14}/></button><p className="mt-4 text-center text-[9px] leading-5 text-[#9a8c7e]">Your work stays in this browser for now. Publishing and cloud saving come next.</p></div></div>}
+    {showCreate&&<div className="fixed inset-0 z-50 flex items-center justify-center bg-[#201916]/55 p-4 backdrop-blur-sm" onMouseDown={e=>{if(e.target===e.currentTarget)setShowCreate(false)}}><div role="dialog" aria-modal="true" aria-labelledby="create-title" className="paper-grain relative w-full max-w-[480px] border border-[#d5c5b2] bg-[#f5f0e7] p-7 shadow-2xl md:p-10"><button aria-label="Close" onClick={()=>setShowCreate(false)} className="absolute right-5 top-5 rounded-full p-2 text-[#82766b] hover:bg-[#e9dfd2]"><X size={18}/></button><span className="eyebrow">A new beginning</span><h2 id="create-title" className="serif mt-4 text-4xl tracking-[-.04em]">What are we celebrating?</h2><p className="mt-3 text-[12px] leading-6 text-[#82766b]">Give your invitation a name. You can shape every detail as you go.</p><label className="mt-8 block text-[10px] font-semibold uppercase tracking-[.15em] text-[#786d63]">Project name<input autoFocus value={projectName} onChange={e=>setProjectName(e.target.value)} onKeyDown={e=>{if(e.key==="Enter")createDraft()}} placeholder="e.g. Ayesha & Omar — Nikah" className="mt-3 w-full border-b border-[#cbbdac] bg-transparent py-3 text-[14px] text-[#302722] outline-none placeholder:text-[#b3a696] focus:border-[#702f3b]"/></label><label className="mt-7 block text-[10px] font-semibold uppercase tracking-[.15em] text-[#786d63]">Occasion<select value={occasion} onChange={e=>setOccasion(e.target.value)} className="mt-3 w-full appearance-none border-b border-[#cbbdac] bg-transparent py-3 text-[13px] text-[#302722] outline-none"><option>Engagement</option><option>Nikah</option><option>Wedding</option><option>Baraat</option><option>Walima / Reception</option><option>Mehndi</option><option>Birthday</option><option>Anniversary</option><option>Other celebration</option></select></label><button disabled={!projectName.trim()} onClick={createDraft} className="mt-9 flex w-full items-center justify-center rounded-full bg-[#702f3b] px-6 py-4 text-[11px] font-semibold tracking-wide text-white transition hover:bg-[#54232d] disabled:cursor-not-allowed disabled:opacity-40">Create project <ArrowRight className="ml-2" size={14}/></button><p className="mt-4 text-center text-[9px] leading-5 text-[#9a8c7e]">Saved privately in this browser. You can return to this draft anytime on this device.</p></div></div>}
   </main>;
 }
